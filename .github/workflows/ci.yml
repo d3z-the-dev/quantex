@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build, test & examples
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up GHC & Cabal
+        id: setup
+        uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.14.1'
+          cabal-version: latest
+
+      - name: Cache cabal store
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: ${{ runner.os }}-ghc9.14.1-${{ hashFiles('**/*.cabal', 'cabal.project') }}
+          restore-keys: ${{ runner.os }}-ghc9.14.1-
+
+      - name: Format (fourmolu)
+        uses: haskell-actions/run-fourmolu@v13
+        with:
+          version: '0.20.0.0'
+          pattern: |
+            quantex/src/**/*.hs
+            quantex/internal/**/*.hs
+            quantex/test/**/*.hs
+            quantex/bench/**/*.hs
+            examples/**/*.hs
+
+      - name: Lint setup (hlint)
+        uses: haskell-actions/hlint-setup@v2
+
+      - name: Lint (hlint)
+        uses: haskell-actions/hlint-run@v2
+        with:
+          path: '["quantex/", "examples/"]'
+          fail-on: warning
+
+      - name: Package sanity (cabal check)
+        run: cd quantex && cabal check
+
+      - name: Build
+        run: cabal build all --enable-tests
+
+      - name: Test
+        run: cabal test all --test-show-details=direct
+
+      - name: Examples
+        run: bash scripts/run-examples.sh

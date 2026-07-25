@@ -1,0 +1,103 @@
+cabal-version:      3.4
+name:               quantex-examples
+version:            0.1.0.0
+synopsis:           Runnable real-world examples for quantex
+description:
+  Ten compact, self-contained programs, one per application domain,
+  demonstrating every quantex scheme family and the full public signing
+  and KEM surface. Never published to Hackage; build from the repository
+  root.
+license:            BSD-3-Clause
+author:             d3z
+maintainer:         d3z.the.dev@gmail.com
+copyright:          (c) 2026 d3z
+category:           Cryptography
+build-type:         Simple
+
+common core
+  default-language: GHC2021
+
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
+    -Werror=missing-export-lists
+
+  build-depends:
+    , base        >=4.20 && <4.23
+    , bytestring  >=0.12 && <0.13
+    , quantex     ^>=0.1
+
+common crypton
+  import: core
+  build-depends:
+    , crypton  >=1.1  && <1.2
+    , ram      >=0.20 && <0.23
+
+library
+  import:          crypton
+  hs-source-dirs:  shared
+  exposed-modules:
+    Demo
+    Gcm
+
+executable handshake
+  import:         crypton
+  hs-source-dirs: handshake
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable vault
+  import:         crypton
+  hs-source-dirs: vault
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable publish
+  import:         core
+  hs-source-dirs: publish
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable contract
+  import:         core
+  hs-source-dirs: contract
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable notary
+  import:         core
+  hs-source-dirs: notary
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable firmware
+  import:         crypton
+  hs-source-dirs: firmware
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable provision
+  import:         core
+  hs-source-dirs: provision
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable envelope
+  import:         crypton
+  hs-source-dirs: envelope
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable escrow
+  import:         core
+  hs-source-dirs: escrow
+  main-is:        Main.hs
+  build-depends:  quantex-examples
+
+executable token
+  import:         core
+  hs-source-dirs: token
+  main-is:        Main.hs
+  build-depends:
+    , base64-bytestring  >=1.2 && <1.3
+    , quantex-examples

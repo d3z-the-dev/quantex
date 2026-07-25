@@ -1,0 +1,14 @@
+dist-newstyle/
+dist-asan/
+
+result
+result-*
+.ghc.environment.*
+.direnv/
+.envrc
+*.hi
+*.o
+*.swp
+*~
+
+cabal.project.local*

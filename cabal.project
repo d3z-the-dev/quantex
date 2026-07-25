@@ -1,0 +1,5 @@
+packages:
+  quantex
+  examples
+
+tests: True
