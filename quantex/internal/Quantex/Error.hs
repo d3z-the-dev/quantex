@@ -13,6 +13,7 @@ data QuantexError
   | InvalidSignatureLength Scheme Int Int
   | InvalidSeedLength Scheme Int Int
   | InvalidDigestLength Int Int
+  | InvalidMuLength Int Int
   | InvalidKeyEncoding Scheme
   | ContextTooLong Int
   | VerifyFailure

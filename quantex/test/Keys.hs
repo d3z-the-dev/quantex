@@ -25,6 +25,9 @@ module Keys (
   preHash,
   hashAlg,
   function,
+  keyFormat,
+  externalMu,
+  mu,
   deterministic,
   message,
   rnd,
@@ -62,11 +65,14 @@ pkSeed = "pkSeed"
 pk = "pk"
 sk = "sk"
 
-signatureInterface, preHash, hashAlg, function, deterministic :: Key
+signatureInterface, preHash, hashAlg, function, keyFormat, externalMu, mu, deterministic :: Key
 signatureInterface = "signatureInterface"
 preHash = "preHash"
 hashAlg = "hashAlg"
 function = "function"
+keyFormat = "keyFormat"
+externalMu = "externalMu"
+mu = "mu"
 deterministic = "deterministic"
 
 message, rnd, additionalRandomness, context :: Key

@@ -1,5 +1,6 @@
 module MLKEM (
   katTests,
+  encapDecapTests,
   propertyTests,
 ) where
 
@@ -7,6 +8,8 @@ import ACVP (
   DecapsCase (..),
   EncapDecapGroup (..),
   EncapsCase (..),
+  KeyCheckCase (..),
+  KeyFormat (..),
   KeyGenCase (..),
   KeyGenGroup (..),
   encapDecapGroups,
@@ -14,7 +17,9 @@ import ACVP (
  )
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Unsafe qualified as Unsafe
+import Data.Either (isRight)
 import Data.Proxy (Proxy (Proxy))
+import Errors qualified
 import Foreign.Marshal.Utils (copyBytes)
 import Foreign.Ptr (castPtr)
 import Labels qualified
@@ -47,7 +52,7 @@ import Quantex.KEM.MLKEM (MLKEM1024, MLKEM512, MLKEM768)
 import Quantex.Scheme.MLKEM qualified as MLKEM
 import Support (digestTrailerBytes, dispatched, orCrash, orFail, rhoBytes, sized, tamper)
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (Assertion, testCase, (@?=))
+import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 import Test.Tasty.QuickCheck (testProperty, (===), (==>))
 import Test.Tasty.QuickCheck qualified as QuickCheck
 
@@ -67,16 +72,28 @@ katTests label keyGenFile encapDecapFile = do
       label
       (map keyGenTree keyGen <> concatMap encapDecapTree encapDecap)
 
-keyGenTree :: KeyGenGroup -> TestTree
-keyGenTree group = dispatched (keyGenSet group) (dispatch (keyGenSet group) run)
+encapDecapTests :: String -> FilePath -> IO TestTree
+encapDecapTests label encapDecapFile = do
+  encapDecap <- encapDecapGroups encapDecapFile
+  pure (testGroup label (concatMap encapDecapTree encapDecap))
+
+caseTree ::
+  String ->
+  String ->
+  (kase -> Int) ->
+  (forall a. KEM a => Proxy a -> kase -> Assertion) ->
+  [kase] ->
+  TestTree
+caseTree title set identifier assert cases = dispatched set (dispatch set run)
   where
     run :: forall a. KEM a => Proxy a -> TestTree
     run proxy =
       testGroup
-        ("keyGen " <> keyGenSet group)
-        [ testCase (Labels.tcId <> show (keyGenId kase)) (keyGenAssert proxy kase)
-        | kase <- keyGenCases group
-        ]
+        (title <> " " <> set)
+        [testCase (Labels.tcId <> show (identifier kase)) (assert proxy kase) | kase <- cases]
+
+keyGenTree :: KeyGenGroup -> TestTree
+keyGenTree group = caseTree "keyGen" (keyGenSet group) keyGenId keyGenAssert (keyGenCases group)
 
 keyGenAssert :: forall a. KEM a => Proxy a -> KeyGenCase -> Assertion
 keyGenAssert _ kase = do
@@ -87,24 +104,13 @@ keyGenAssert _ kase = do
 
 encapDecapTree :: EncapDecapGroup -> [TestTree]
 encapDecapTree (UnsupportedGroup _) = []
-encapDecapTree (EncapsGroup set cases) = [dispatched set (dispatch set run)]
-  where
-    run :: forall a. KEM a => Proxy a -> TestTree
-    run proxy =
-      testGroup
-        ("encaps " <> set)
-        [ testCase (Labels.tcId <> show (encapsId kase)) (encapsAssert proxy kase)
-        | kase <- cases
-        ]
-encapDecapTree (DecapsGroup set cases) = [dispatched set (dispatch set run)]
-  where
-    run :: forall a. KEM a => Proxy a -> TestTree
-    run proxy =
-      testGroup
-        ("decaps " <> set)
-        [ testCase (Labels.tcId <> show (decapsId kase)) (decapsAssert proxy kase)
-        | kase <- cases
-        ]
+encapDecapTree (EncapsGroup set cases) = [caseTree "encaps" set encapsId encapsAssert cases]
+encapDecapTree (DecapsGroup set format cases) =
+  [caseTree ("decaps " <> show format) set decapsId (`decapsAssert` format) cases]
+encapDecapTree (EncapsKeyCheckGroup set cases) =
+  [caseTree "encapsulationKeyCheck" set keyCheckId encapsKeyCheckAssert cases]
+encapDecapTree (DecapsKeyCheckGroup set cases) =
+  [caseTree "decapsulationKeyCheck" set keyCheckId decapsKeyCheckAssert cases]
 
 encapsAssert :: forall a. KEM a => Proxy a -> EncapsCase -> Assertion
 encapsAssert _ kase = do
@@ -116,11 +122,25 @@ encapsAssert _ kase = do
   secret <- orFail (secretKey @a (encapsDk kase))
   sharedSecretBytes (decaps secret encapsulated) @?= encapsK kase
 
-decapsAssert :: forall a. KEM a => Proxy a -> DecapsCase -> Assertion
-decapsAssert _ kase = do
-  secret <- orFail (secretKey @a (decapsDk kase))
+decapsAssert :: forall a. KEM a => Proxy a -> KeyFormat -> DecapsCase -> Assertion
+decapsAssert _ format kase = do
+  secret <- case format of
+    Expanded -> orFail (secretKey @a (decapsDk kase))
+    Seeded -> do
+      material <- maybe (assertFailure Errors.seedWithoutMaterial) pure (decapsSeed kase)
+      coins <- orFail (seed @a material)
+      let expanded = secretKeyFromSeed coins
+      secretKeyBytes expanded @?= decapsDk kase
+      pure expanded
   encapsulated <- orFail (ciphertext @a (decapsC kase))
   sharedSecretBytes (decaps secret encapsulated) @?= decapsK kase
+
+-- Import runs the checks of FIPS 203 section 7.2 (modulus) and section 7.3 (hash).
+encapsKeyCheckAssert :: forall a. KEM a => Proxy a -> KeyCheckCase -> Assertion
+encapsKeyCheckAssert _ kase = isRight (publicKey @a (keyCheckEk kase)) @?= keyCheckPassed kase
+
+decapsKeyCheckAssert :: forall a. KEM a => Proxy a -> KeyCheckCase -> Assertion
+decapsKeyCheckAssert _ kase = isRight (secretKey @a (keyCheckDk kase)) @?= keyCheckPassed kase
 
 propertyTests :: TestTree
 propertyTests =

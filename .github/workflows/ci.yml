@@ -37,7 +37,7 @@ jobs:
       - name: Format (fourmolu)
         uses: haskell-actions/run-fourmolu@v13
         with:
-          version: '0.20.0.0'
+          version: '0.21.0.0'
           pattern: |
             quantex/src/**/*.hs
             quantex/internal/**/*.hs

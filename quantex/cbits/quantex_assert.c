@@ -29,3 +29,7 @@ static_assert(MLDSA65_BYTES == 3309, "mldsa65 sig");
 static_assert(MLDSA87_PUBLICKEYBYTES == 2592, "mldsa87 pk");
 static_assert(MLDSA87_SECRETKEYBYTES == 4896, "mldsa87 sk");
 static_assert(MLDSA87_BYTES == 4627, "mldsa87 sig");
+
+static_assert(MLDSA_CRHBYTES == 64, "mldsa mu");
+static_assert(MLDSA_TRBYTES == 64, "mldsa tr");
+static_assert(MLD_ERR_INVALID_SIGNATURE == -6, "mldsa verify failure status");

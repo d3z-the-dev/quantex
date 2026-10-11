@@ -11,8 +11,10 @@ import ACVP (
   SigKeyGenGroup (..),
   SigVerGroup (..),
   sigGenGroups,
+  sigGenSet,
   sigKeyGenGroups,
   sigVerGroups,
+  sigVerSet,
  )
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
@@ -120,16 +122,6 @@ sigVerTree group =
   fromMaybe
     [unsupported (sigVerSet group)]
     (dispatch (sigVerSet group) (\proxy -> dsaSigVerTree proxy Lenient group))
-
-sigGenSet :: SigGenGroup -> String
-sigGenSet (SigGenGroup set _ _) = set
-sigGenSet (PrehashSigGenGroup set _ _ _) = set
-sigGenSet (UnsupportedSigGenGroup label) = label
-
-sigVerSet :: SigVerGroup -> String
-sigVerSet (SigVerGroup set _) = set
-sigVerSet (PrehashSigVerGroup set _ _) = set
-sigVerSet (UnsupportedSigVerGroup label) = label
 
 sizeTests :: TestTree
 sizeTests =

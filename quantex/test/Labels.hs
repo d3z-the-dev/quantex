@@ -7,6 +7,7 @@ module Labels (
   encapDecapGroup,
   encapsCase,
   decapsCase,
+  keyCheckCase,
   sigKeyGenGroup,
   sigKeyGenCase,
   sigGenGroup,
@@ -33,10 +34,11 @@ vector = "Vector"
 keyGenGroup = "KeyGenGroup"
 keyGenCase = "KeyGenCase"
 
-encapDecapGroup, encapsCase, decapsCase :: String
+encapDecapGroup, encapsCase, decapsCase, keyCheckCase :: String
 encapDecapGroup = "EncapDecapGroup"
 encapsCase = "EncapsCase"
 decapsCase = "DecapsCase"
+keyCheckCase = "KeyCheckCase"
 
 sigKeyGenGroup, sigKeyGenCase :: String
 sigKeyGenGroup = "SigKeyGenGroup"
@@ -61,4 +63,4 @@ fips203Sizes, fips204Sizes, fips205Sizes, xwingDraft :: String
 fips203Sizes = "FIPS 203 Table 3"
 fips204Sizes = "FIPS 204 Table 2"
 fips205Sizes = "FIPS 205 Table 2"
-xwingDraft = "draft-connolly-cfrg-xwing-kem-10"
+xwingDraft = "draft-connolly-cfrg-xwing-kem-11"

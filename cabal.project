@@ -3,3 +3,9 @@ packages:
   examples
 
 tests: True
+
+package quantex
+  ghc-options: -Werror
+
+package quantex-examples
+  ghc-options: -Werror

@@ -50,7 +50,7 @@ in a pure, phantom-typed API.
 cabal install quantex
 ```
 
-Or add `quantex ^>=0.1` to your package's `build-depends`. The library pulls only
+Or add `quantex ^>=0.2` to your package's `build-depends`. The library pulls only
 `base`, `bytestring`, and `deepseq`, and is tested with GHC 9.10, 9.12, and 9.14.
 
 ### From a GitHub release
@@ -116,15 +116,16 @@ main = do
 | Key generation | `keypair`, `keypairFrom` | `keypair`, `keypairFrom` |
 | Core | `encaps` / `decaps`, `encapsFrom` | `sign` / `verify`, `signDeterministic` |
 | Prehash | | `signPrehashed` / `verifyPrehashed`, `signDigest` / `verifyDigest` |
+| External mu (ML-DSA) | | `messageMu` / `digestMu`, `signMu` / `verifyMu` |
 | Serialize | `encode` / `decode` | `encode` / `decode` |
 
 ## More usage
 
-Prehash signing (HashML-DSA, FIPS 204 §5.4; HashSLH-DSA, FIPS 205 §10.2) hashes
-the message first. It is domain-separated from pure signing, so the two never
-cross-verify. Use `signPrehashed`/`verifyPrehashed` for a whole message, or
-`signDigest`/`verifyDigest` for a `Digest` computed elsewhere (for example over
-a streamed file that never fits in memory):
+Prehash signing (HashML-DSA, FIPS 204 section 5.4; HashSLH-DSA, FIPS 205
+section 10.2) hashes the message first. It is domain-separated from pure
+signing, so the two never cross-verify. Use `signPrehashed`/`verifyPrehashed`
+for a whole message, or `signDigest`/`verifyDigest` for a `Digest` computed
+elsewhere (for example over a streamed file that never fits in memory):
 
 ```haskell
 import Quantex.Sign (contextEmpty, keypair, signPrehashed, verifyPrehashed)
@@ -136,6 +137,24 @@ main = do
   (public, secret) <- keypair @MLDSA65
   signed <- signPrehashed secret contextEmpty SHA2_256 "attack at dawn"
   print (verifyPrehashed public contextEmpty SHA2_256 "attack at dawn" signed)  -- Right ()
+```
+
+ML-DSA also has the external-mu interface of FIPS 204 section 6.2. `messageMu`
+computes the 64-byte message representative from the public key, the context,
+and the message, and `signMu` signs that representative in place of the
+message. `verify` accepts a signature made by `signMu`, and `verifyMu` accepts
+a signature made by `sign`.
+
+```haskell
+import Quantex.Sign (contextEmpty, keypair, verify)
+import Quantex.Sign.MLDSA (MLDSA65, messageMu, signMu)
+
+main :: IO ()
+main = do
+  (public, secret) <- keypair @MLDSA65
+  let representative = messageMu public contextEmpty "attack at dawn"
+  signed <- signMu secret representative
+  print (verify public contextEmpty "attack at dawn" signed)  -- Right ()
 ```
 
 Every operation has a deterministic form (`keypairFrom`, `encapsFrom`,
@@ -199,9 +218,9 @@ for the full matrix of executables, schemes, and what each one demonstrates.
 
 On top of the upstream primitives, the wrapper adds no secret-dependent
 branching, constant-time secret equality, zeroizing and page-locked storage from
-the moment a secret is created, and strict length plus FIPS 203 §7.2/§7.3 key
-checks at every decode boundary. Full threat model, zeroization details, and the
-reporting process live in
+the moment a secret is created, and strict length plus FIPS 203 section 7.2
+and 7.3 key checks at every decode boundary. Full threat model, zeroization
+details, and the reporting process live in
 [SECURITY.md](https://github.com/d3z-the-dev/quantex/blob/master/SECURITY.md);
 known-answer test vectors are pinned and documented in
 [`quantex/test/vectors/README.md`](https://github.com/d3z-the-dev/quantex/blob/master/quantex/test/vectors/README.md).
@@ -211,7 +230,7 @@ known-answer test vectors are pinned and documented in
 > [!NOTE]
 > Pre-release, API under construction. Serialization is raw `encode`/`decode`
 > with strict length validation in `Quantex.Codec`. DER and OID encodings are
-> out of scope for v0.1.
+> out of scope for v0.2.
 
 ## License
 

@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PIN=9b0ee84f4cf399043eca59eca4e5f8531ca1d61b
+PIN=834a90d5e846ffa1e1611bd24e160bb2e9b86d35
 UPSTREAM=https://github.com/pq-code-package/mldsa-native.git
 
 DESTINATION="$(repo::root)/quantex/cbits/mldsa-native"

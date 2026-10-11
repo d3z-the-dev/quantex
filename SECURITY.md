@@ -28,8 +28,8 @@ The library defends against:
 
 - Scheme misuse: phantom types make mixing schemes a compile error.
 - Malformed input: strict length validation at every decode boundary, plus the
-  FIPS 203 §7.2 modulus check and §7.3 hash-consistency check on ML-KEM and
-  X-Wing key import.
+  FIPS 203 section 7.2 modulus check and section 7.3 hash-consistency check on
+  ML-KEM and X-Wing key import.
 - Accidental secret exposure: no `Show` for secrets, byte-count-only `Show` for
   public material, no implicit serialization, and zeroizing storage.
 - Non-constant-time secret comparison: equality goes through a branch-free
@@ -71,8 +71,8 @@ and EM side channels.
   guarantee is made that a secret never reaches disk.
 - The X-Wing shim zeroizes every intermediate secret: the expanded seed, the
   ML-KEM and X25519 secrets, both shared halves, and the combiner transcript.
-- Upstream stack temporaries follow upstream behavior. Monocypher wipes its
-  internals; mlkem-native, mldsa-native, and slhdsa-c do not scrub theirs.
+- Monocypher, mlkem-native, and mldsa-native wipe their own temporaries
+  (`crypto_wipe`, `mlk_zeroize`, `mld_zeroize`). slhdsa-c does not.
 
 ## Deliberate boundaries
 
@@ -106,17 +106,27 @@ fallback. The deterministic `*From` functions never touch system entropy.
 ## Verification
 
 - Known-answer tests: ACVP vectors for ML-KEM, ML-DSA, and SLH-DSA (a bundled
-  subset plus an extended suite over the full internal projections), and X-Wing
-  vectors from the spec repository. Provenance is in
+  subset plus an extended suite over the full internal projections, including
+  the FIPS 203-tr1 and 204-tr1 sets), and X-Wing vectors from the spec
+  repository. The ACVP key-check groups compare the import-time checks of
+  FIPS 203 sections 7.2 and 7.3 with the NIST verdicts. Provenance is in
   [`quantex/test/vectors/README.md`](quantex/test/vectors/README.md).
-- Prehash (HashML-DSA FIPS 204 §5.4, HashSLH-DSA FIPS 205 §10.2): the twelve
-  digest functions run through the `quantex_prehash` shim over the slhdsa-c hash
-  primitives, pinned by the FIPS 180-4 and 202 `"abc"` known answers, which
+- Prehash (HashML-DSA FIPS 204 section 5.4, HashSLH-DSA FIPS 205 section 10.2):
+  the twelve digest functions run through the `quantex_prehash` shim over the
+  slhdsa-c hash primitives, pinned by the FIPS 180-4 and 202 `"abc"` known
+  answers, which
   distinguishes same-length functions that the size checks cannot. Domain
   separation from pure signing (representative prefix byte 0 versus 1) is
   asserted both ways: a pure signature never verifies as prehash, and the
   reverse never verifies as pure. A `Digest` carries no secret material, so it is
   an ordinary `ByteString`, not zeroizing storage.
+- External mu (FIPS 204 section 6.2): `messageMu` and `digestMu` compute
+  `H(H(pk) || M')`, the representative that `sign` derives. `verify` therefore
+  accepts a signature made by `signMu`, and `verifyMu` accepts a signature made
+  by `sign`. The bundled ACVP `internal` sigGen groups (precomputed `mu` and
+  raw `M'`) test signing. The sigVer `internal` groups are part of the extended
+  suite only, so the bundled run tests `verifyMu` with round-trip properties.
+  `Mu` depends on public input only, so it is an ordinary `ByteString`.
 - Every advertised size is cross-checked three ways: against the vendored headers
   (`static_assert`), against `slh_param_t` at runtime, and against the literal
   tables of FIPS 203/204/205 and the X-Wing draft in the test suite.

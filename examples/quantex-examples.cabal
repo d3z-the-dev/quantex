@@ -25,12 +25,12 @@ common core
   build-depends:
     , base        >=4.20 && <4.23
     , bytestring  >=0.12 && <0.13
-    , quantex     ^>=0.1
+    , quantex     ^>=0.2
 
 common crypton
   import: core
   build-depends:
-    , crypton  >=1.1  && <1.2
+    , crypton  >=2.2  && <2.3
     , ram      >=0.20 && <0.23
 
 library

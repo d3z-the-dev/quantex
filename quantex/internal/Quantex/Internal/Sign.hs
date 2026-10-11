@@ -10,6 +10,7 @@ module Quantex.Internal.Sign (
   Seed (..),
   SignSeed (..),
   Context (..),
+  Mu (..),
   publicKey,
   publicKeyBytes,
   secretKey,
@@ -24,11 +25,20 @@ module Quantex.Internal.Sign (
   context,
   contextEmpty,
   contextBytes,
+  mu,
+  muBytes,
+  muOf,
+  muOfMessage,
+  muOfDigest,
+  zeroSignSeed,
+  hedged,
   keypairVia,
   signVia,
   signDigestVia,
   verifyVia,
   verifyDigestVia,
+  signMuVia,
+  verifyMuVia,
   slhKeypairVia,
   slhSignVia,
   slhSignDeterministicVia,
@@ -48,8 +58,7 @@ import Data.ByteString.Unsafe qualified as Unsafe
 import Data.Kind (Type)
 import Data.Proxy (Proxy (Proxy))
 import Data.Word (Word8)
-import Foreign.C.Types (CInt, CSize)
-import Foreign.Marshal.Alloc (alloca)
+import Foreign.C.Types (CInt (..), CSize (..))
 import Foreign.Ptr (Ptr, castPtr, nullPtr, plusPtr)
 import GHC.TypeLits (KnownNat, Nat)
 import Quantex.Error (QuantexError (..), Scheme)
@@ -57,6 +66,7 @@ import Quantex.Internal.Bytes (SecretBytes)
 import Quantex.Internal.Bytes qualified as Bytes
 import Quantex.Internal.Impossible (impossible)
 import Quantex.Internal.MLDSA (KeypairSeeded, SignInternal, VerifyInternal)
+import Quantex.Internal.MLDSA qualified as MLDSA
 import Quantex.Internal.Prehash (
   Digest,
   PrehashAlgorithm,
@@ -111,6 +121,15 @@ newtype Context = Context ByteString
 instance Show Context where
   showsPrec _ (Context bytes) = redacted "Context" bytes
 
+-- | The FIPS 204 message representative @mu = H(tr || M')@, which the external-mu
+-- interface (section 6.2) signs. It holds no secret material.
+newtype Mu = Mu ByteString
+  deriving stock (Eq)
+  deriving newtype (NFData)
+
+instance Show Mu where
+  showsPrec _ (Mu bytes) = redacted "Mu" bytes
+
 class
   ( KnownNat (PublicSize a)
   , KnownNat (SecretSize a)
@@ -144,13 +163,12 @@ class
     evaluate (force (keypairFrom (Seed coins)))
 
   sign :: SecretKey a -> Context -> ByteString -> IO (Signature a)
-  sign secret signContext message = do
-    coins <- entropySecret (intVal @(SignSeedSize a))
-    evaluate (force (signFrom (SignSeed coins) secret signContext message))
+  sign secret signContext message =
+    hedged (\coins -> signFrom coins secret signContext message)
 
   -- | Deterministic signing: the signature depends only on key, context and
-  -- message. ML-DSA fixes @rnd@ to zeros (FIPS 204 §3.4), SLH-DSA fixes
-  -- @opt_rand@ to @PK.seed@ (FIPS 205 §9.2).
+  -- message. ML-DSA fixes @rnd@ to zeros (FIPS 204 section 3.4), SLH-DSA fixes
+  -- @opt_rand@ to @PK.seed@ (FIPS 205 section 9.2).
   signDeterministic :: SecretKey a -> Context -> ByteString -> Signature a
   signDeterministic = signFrom zeroSignSeed
 
@@ -159,9 +177,8 @@ class
   verifyDigest :: PublicKey a -> Context -> Digest -> Signature a -> Either QuantexError ()
 
   signDigest :: SecretKey a -> Context -> Digest -> IO (Signature a)
-  signDigest secret signContext dgst = do
-    coins <- entropySecret (intVal @(SignSeedSize a))
-    evaluate (force (signDigestFrom (SignSeed coins) secret signContext dgst))
+  signDigest secret signContext dgst =
+    hedged (\coins -> signDigestFrom coins secret signContext dgst)
 
   -- | Prehashed counterpart of 'signDeterministic'.
   signDigestDeterministic :: SecretKey a -> Context -> Digest -> Signature a
@@ -259,6 +276,28 @@ contextEmpty = Context ByteString.empty
 contextBytes :: Context -> ByteString
 contextBytes (Context bytes) = bytes
 
+mu :: ByteString -> Either QuantexError Mu
+mu = validated MLDSA.muBytes Mu InvalidMuLength
+
+muBytes :: Mu -> ByteString
+muBytes (Mu bytes) = bytes
+
+muOf :: PublicKey a -> [ByteString] -> Mu
+muOf (PublicKey public) = Mu . MLDSA.mu public
+
+muOfMessage :: PublicKey a -> Context -> ByteString -> Mu
+muOfMessage public signContext message =
+  muOf public [domainPrefix pureDomain signContext, message]
+
+muOfDigest :: PublicKey a -> Context -> Digest -> Mu
+muOfDigest public signContext dgst =
+  muOf public [domainPrefix prehashDomain signContext, representative dgst]
+
+hedged :: forall a b. (DSA a, NFData b) => (SignSeed a -> b) -> IO b
+hedged run = do
+  coins <- entropySecret (intVal @(SignSeedSize a))
+  evaluate (force (run (SignSeed coins)))
+
 keypairVia :: forall a. DSA a => KeypairSeeded -> Seed a -> (PublicKey a, SecretKey a)
 keypairVia raw (Seed coins) = unsafePerformIO $ do
   (public, stored) <- keypairWith (intVal @(PublicSize a)) (intVal @(SecretSize a)) coins raw
@@ -273,56 +312,61 @@ domainPrefix domain (Context ctx) =
     , ctx
     ]
 
-signWithDomain ::
-  forall a.
-  DSA a =>
-  SignInternal ->
-  Word8 ->
-  SignSeed a ->
-  SecretKey a ->
-  Context ->
-  ByteString ->
-  Signature a
-signWithDomain raw domain (SignSeed coins) (SecretKey stored) signContext message =
-  unsafePerformIO $
-    Bytes.withSecret coins $ \coinsBuffer _ ->
-      Bytes.withSecret stored $ \secretBuffer _ ->
-        Unsafe.unsafeUseAsCStringLen message $ \(messageBuffer, messageLength) ->
-          Unsafe.unsafeUseAsCStringLen (domainPrefix domain signContext) $
-            \(preBuffer, preLength) ->
-              alloca $ \signatureLengthBuffer -> do
-                signed <- Internal.create (intVal @(SignatureSize a)) $ \signatureBuffer ->
-                  raw
-                    signatureBuffer
-                    signatureLengthBuffer
-                    (castPtr messageBuffer)
-                    (fromIntegral messageLength)
-                    (castPtr preBuffer)
-                    (fromIntegral preLength)
-                    coinsBuffer
-                    secretBuffer
-                    0
-                    >>= check
-                pure (Signature signed)
-{-# NOINLINE signWithDomain #-}
-
-signVia ::
-  forall a. DSA a => SignInternal -> SignSeed a -> SecretKey a -> Context -> ByteString -> Signature a
-signVia raw = signWithDomain raw pureDomain
-
-signDigestVia ::
-  forall a. DSA a => SignInternal -> SignSeed a -> SecretKey a -> Context -> Digest -> Signature a
-signDigestVia raw coins secret signContext dgst =
-  signWithDomain raw prehashDomain coins secret signContext (representative dgst)
-
 representative :: Digest -> ByteString
 representative dgst = oid (digestAlgorithm dgst) <> digestBytes dgst
+
+-- The input of the mldsa-native internal API: M' as a prefix and a message, or mu.
+data Input = Formatted ByteString ByteString | Precomputed ByteString
+
+formatted :: Word8 -> Context -> ByteString -> Input
+formatted domain signContext = Formatted (domainPrefix domain signContext)
+
+-- The @externalmu@, @pre@ and @m@ arguments of that API.
+arguments :: Input -> (CInt, ByteString, ByteString)
+arguments (Formatted prefix message) = (0, prefix, message)
+arguments (Precomputed bytes) = (1, ByteString.empty, bytes)
+
+signWith :: forall a. DSA a => SignInternal -> Input -> SignSeed a -> SecretKey a -> Signature a
+signWith raw input (SignSeed coins) (SecretKey stored) = unsafePerformIO $
+  Bytes.withSecret coins $ \coinsBuffer _ ->
+    Bytes.withSecret stored $ \secretBuffer _ ->
+      Unsafe.unsafeUseAsCStringLen message $ \(messageBuffer, messageLength) ->
+        Unsafe.unsafeUseAsCStringLen prefix $ \(prefixBuffer, prefixLength) ->
+          fmap Signature . Internal.create (intVal @(SignatureSize a)) $ \signatureBuffer ->
+            raw
+              signatureBuffer
+              (castPtr messageBuffer)
+              (fromIntegral messageLength)
+              (castPtr prefixBuffer)
+              (fromIntegral prefixLength)
+              coinsBuffer
+              secretBuffer
+              flag
+              >>= check
+  where
+    (flag, prefix, message) = arguments input
+{-# NOINLINE signWith #-}
+
+signVia ::
+  DSA a => SignInternal -> SignSeed a -> SecretKey a -> Context -> ByteString -> Signature a
+signVia raw coins secret signContext message =
+  signWith raw (formatted pureDomain signContext message) coins secret
+
+signDigestVia ::
+  DSA a => SignInternal -> SignSeed a -> SecretKey a -> Context -> Digest -> Signature a
+signDigestVia raw coins secret signContext dgst =
+  signWith raw (formatted prehashDomain signContext (representative dgst)) coins secret
+
+signMuVia :: DSA a => SignInternal -> SignSeed a -> SecretKey a -> Mu -> Signature a
+signMuVia raw coins secret (Mu bytes) = signWith raw (Precomputed bytes) coins secret
 
 mldsaSuccess :: CInt
 mldsaSuccess = 0
 
+-- MLD_ERR_INVALID_SIGNATURE. With inputs of validated length and the default
+-- allocator, @verify_internal@ has no other failure status.
 mldsaFail :: CInt
-mldsaFail = -1
+mldsaFail = -6
 
 slhdsaSuccess :: CInt
 slhdsaSuccess = 1
@@ -330,59 +374,43 @@ slhdsaSuccess = 1
 slhdsaFail :: CInt
 slhdsaFail = 0
 
-mldsaVerdict :: CInt -> Either QuantexError ()
-mldsaVerdict status
-  | status == mldsaSuccess = Right ()
-  | status == mldsaFail = Left VerifyFailure
+verdict :: CInt -> CInt -> CInt -> Either QuantexError ()
+verdict success failure status
+  | status == success = Right ()
+  | status == failure = Left VerifyFailure
   | otherwise = impossible verifyStatusMessage
 
-slhdsaVerdict :: CInt -> Either QuantexError ()
-slhdsaVerdict status
-  | status == slhdsaSuccess = Right ()
-  | status == slhdsaFail = Left VerifyFailure
-  | otherwise = impossible verifyStatusMessage
-
-verifyDigestVia ::
-  VerifyInternal -> PublicKey a -> Context -> Digest -> Signature a -> Either QuantexError ()
-verifyDigestVia raw (PublicKey public) signContext dgst (Signature signed) = unsafePerformIO $
-  Unsafe.unsafeUseAsCStringLen signed $ \(signatureBuffer, signatureLength) ->
+verifyWith :: VerifyInternal -> Input -> PublicKey a -> Signature a -> Either QuantexError ()
+verifyWith raw input (PublicKey public) (Signature signed) = unsafePerformIO $
+  Unsafe.unsafeUseAsCString signed $ \signatureBuffer ->
     Unsafe.unsafeUseAsCString public $ \publicBuffer ->
-      Unsafe.unsafeUseAsCStringLen (representative dgst) $ \(messageBuffer, messageLength) ->
-        Unsafe.unsafeUseAsCStringLen (domainPrefix prehashDomain signContext) $
-          \(preBuffer, preLength) -> do
-            status <-
-              raw
-                (castPtr signatureBuffer)
-                (fromIntegral signatureLength)
-                (castPtr messageBuffer)
-                (fromIntegral messageLength)
-                (castPtr preBuffer)
-                (fromIntegral preLength)
-                (castPtr publicBuffer)
-                0
-            pure (mldsaVerdict status)
-{-# NOINLINE verifyDigestVia #-}
+      Unsafe.unsafeUseAsCStringLen message $ \(messageBuffer, messageLength) ->
+        Unsafe.unsafeUseAsCStringLen prefix $ \(prefixBuffer, prefixLength) ->
+          verdict mldsaSuccess mldsaFail
+            <$> raw
+              (castPtr signatureBuffer)
+              (castPtr messageBuffer)
+              (fromIntegral messageLength)
+              (castPtr prefixBuffer)
+              (fromIntegral prefixLength)
+              (castPtr publicBuffer)
+              flag
+  where
+    (flag, prefix, message) = arguments input
+{-# NOINLINE verifyWith #-}
 
 verifyVia ::
   VerifyInternal -> PublicKey a -> Context -> ByteString -> Signature a -> Either QuantexError ()
-verifyVia raw (PublicKey public) signContext message (Signature signed) = unsafePerformIO $
-  Unsafe.unsafeUseAsCStringLen signed $ \(signatureBuffer, signatureLength) ->
-    Unsafe.unsafeUseAsCString public $ \publicBuffer ->
-      Unsafe.unsafeUseAsCStringLen message $ \(messageBuffer, messageLength) ->
-        Unsafe.unsafeUseAsCStringLen (domainPrefix pureDomain signContext) $
-          \(preBuffer, preLength) -> do
-            status <-
-              raw
-                (castPtr signatureBuffer)
-                (fromIntegral signatureLength)
-                (castPtr messageBuffer)
-                (fromIntegral messageLength)
-                (castPtr preBuffer)
-                (fromIntegral preLength)
-                (castPtr publicBuffer)
-                0
-            pure (mldsaVerdict status)
-{-# NOINLINE verifyVia #-}
+verifyVia raw public signContext message =
+  verifyWith raw (formatted pureDomain signContext message) public
+
+verifyDigestVia ::
+  VerifyInternal -> PublicKey a -> Context -> Digest -> Signature a -> Either QuantexError ()
+verifyDigestVia raw public signContext dgst =
+  verifyWith raw (formatted prehashDomain signContext (representative dgst)) public
+
+verifyMuVia :: VerifyInternal -> PublicKey a -> Mu -> Signature a -> Either QuantexError ()
+verifyMuVia raw public (Mu bytes) = verifyWith raw (Precomputed bytes) public
 
 slhKeypairVia :: forall a. DSA a => Ptr SlhParam -> Seed a -> (PublicKey a, SecretKey a)
 slhKeypairVia prm (Seed coins) = unsafePerformIO $
@@ -508,7 +536,7 @@ slhVerifyCore (PublicKey public) input (Signature signed) raw =
             (castPtr signatureBuffer)
             (fromIntegral signatureLength)
             (castPtr publicBuffer)
-        pure (slhdsaVerdict status)
+        pure (verdict slhdsaSuccess slhdsaFail status)
 
 slhVerifyVia ::
   Ptr SlhParam -> PublicKey a -> Context -> ByteString -> Signature a -> Either QuantexError ()

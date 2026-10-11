@@ -47,14 +47,16 @@ main = do
     XWing.katTests
       Vectors.specLabel
       Vectors.xwing
+  kemRevised <- MLKEM.encapDecapTests Vectors.bundledRevisedLabel Vectors.mlkemEncapDecapRevised
+  dsaRevised <- MLDSA.sigGenTests Vectors.bundledRevisedLabel Vectors.mldsaSigGenRevised
   extended <- extendedTests
   defaultMain $
     testGroup
       "quantex"
       ( [ testGroup "Quantex.Internal.Bytes" bytesTests
         , testGroup "Quantex.Random" randomTests
-        , testGroup "Quantex.KEM.MLKEM" [kem, MLKEM.propertyTests]
-        , testGroup "Quantex.Sign.MLDSA" [dsa, MLDSA.propertyTests]
+        , testGroup "Quantex.KEM.MLKEM" [kem, kemRevised, MLKEM.propertyTests]
+        , testGroup "Quantex.Sign.MLDSA" [dsa, dsaRevised, MLDSA.propertyTests]
         , testGroup "Quantex.Sign.SLHDSA" [slh, SLHDSA.sizeTests, SLHDSA.propertyTests]
         , testGroup "Quantex.KEM.XWing" [xwing, XWing.propertyTests]
         , testGroup "Quantex.Codec" [Codec.tests]
@@ -90,7 +92,15 @@ extendedTests = do
               (Vectors.extendedSlhdsaKeyGen cache)
               (Vectors.extendedSlhdsaSigGen cache)
               (Vectors.extendedSlhdsaSigVer cache)
-          pure [kem, dsa, slh]
+          kemRevised <-
+            MLKEM.encapDecapTests
+              Vectors.extendedMlkemRevisedLabel
+              (Vectors.extendedMlkemEncapDecapRevised cache)
+          dsaRevised <-
+            MLDSA.sigGenTests
+              Vectors.extendedMldsaRevisedLabel
+              (Vectors.extendedMldsaSigGenRevised cache)
+          pure [kem, kemRevised, dsa, dsaRevised, slh]
     _ -> pure []
 
 bytesTests :: [TestTree]

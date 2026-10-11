@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PIN=15c0f3deeefbfa8cb6cd32a99e1ca3b738c66bf0
+PIN=975de31eb83d87039ec88934fdc47d8c312b892d
 UPSTREAM=https://github.com/usnistgov/ACVP-Server.git
 
 DESTINATION="${1:-$(repo::root)/../kat-cache}"
@@ -11,8 +11,10 @@ DESTINATION="${1:-$(repo::root)/../kat-cache}"
 VECTORS=(
     ML-KEM-keyGen-FIPS203
     ML-KEM-encapDecap-FIPS203
+    ML-KEM-encapDecap-FIPS203-tr1
     ML-DSA-keyGen-FIPS204
     ML-DSA-sigGen-FIPS204
+    ML-DSA-sigGen-FIPS204-tr1
     ML-DSA-sigVer-FIPS204
     SLH-DSA-keyGen-FIPS205
     SLH-DSA-sigGen-FIPS205

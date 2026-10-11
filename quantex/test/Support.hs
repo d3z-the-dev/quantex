@@ -11,6 +11,9 @@ module Support (
   dsaKeyGenTree,
   dsaSigGenTree,
   dsaSigVerTree,
+  signingKey,
+  signingCoins,
+  mode,
   SigVerDecode (..),
 ) where
 
@@ -33,6 +36,8 @@ import Labels qualified
 import Quantex.Error (QuantexError (VerifyFailure))
 import Quantex.Sign (
   DSA,
+  SecretKey,
+  SignSeed,
   context,
   keypairFrom,
   publicKey,
@@ -68,7 +73,7 @@ bytes = ByteString.pack <$> QuickCheck.arbitrary
 sized :: Int -> QuickCheck.Gen ByteString
 sized count = ByteString.pack <$> QuickCheck.vectorOf count QuickCheck.arbitrary
 
--- FIPS 203 §7.1-§7.3: ek ends with rho (32), dk ends with H(ek) || z (64).
+-- FIPS 203 sections 7.1 to 7.3: ek ends with rho (32), dk ends with H(ek) || z (64).
 -- Both trailers are fixed-width across parameter sets, so end offsets hold.
 rhoBytes :: Int
 rhoBytes = 32
@@ -103,6 +108,7 @@ keyGenAssert _ kase = do
 
 dsaSigGenTree :: forall a. DSA a => Proxy a -> SigGenGroup -> [TestTree]
 dsaSigGenTree _ (UnsupportedSigGenGroup _) = []
+dsaSigGenTree _ (InternalSigGenGroup {}) = []
 dsaSigGenTree proxy (SigGenGroup set deterministic cases) =
   [ testGroup
       ("sigGen " <> mode deterministic <> " " <> set)
@@ -110,51 +116,67 @@ dsaSigGenTree proxy (SigGenGroup set deterministic cases) =
       | kase <- cases
       ]
   ]
-dsaSigGenTree proxy (PrehashSigGenGroup set deterministic algorithm cases) =
+dsaSigGenTree proxy (PrehashSigGenGroup set deterministic cases) =
   [ testGroup
-      ("sigGen preHash " <> show algorithm <> " " <> mode deterministic <> " " <> set)
+      ("sigGen preHash " <> mode deterministic <> " " <> set)
       [ testCase
-          (Labels.tcId <> show (sigGenId kase))
-          (prehashSigGenAssert proxy deterministic algorithm kase)
+          (Labels.tcId <> show (sigGenId kase) <> hashLabel (sigGenHashAlg kase))
+          (prehashSigGenAssert proxy deterministic kase)
       | kase <- cases
       ]
   ]
 
+hashLabel :: Maybe PrehashAlgorithm -> String
+hashLabel = maybe "" ((" " <>) . show)
+
+hashAlgorithm :: Maybe PrehashAlgorithm -> IO PrehashAlgorithm
+hashAlgorithm = maybe (assertFailure Errors.missingHashAlgorithm) pure
+
 mode :: Bool -> String
 mode deterministic = if deterministic then "deterministic" else "hedged"
 
+-- A FIPS 204-tr1 case may give the signing key as its 32-byte seed. The expanded sk
+-- of the case then checks key expansion.
+signingKey :: forall a. DSA a => SigGenCase -> IO (SecretKey a)
+signingKey kase = case sigGenSeed kase of
+  Nothing -> orFail (secretKey @a (sigGenSk kase))
+  Just material -> do
+    coins <- orFail (seed @a material)
+    let (_, key) = keypairFrom coins
+    secretKeyBytes key @?= sigGenSk kase
+    pure key
+
+signingCoins :: forall a. DSA a => SigGenCase -> IO (SignSeed a)
+signingCoins kase =
+  maybe (assertFailure Errors.hedgedWithoutRandomness) pure (sigGenRnd kase) >>= orFail . signSeed
+
 pureSigGenAssert :: forall a. DSA a => Proxy a -> Bool -> SigGenCase -> Assertion
 pureSigGenAssert _ deterministic kase = do
-  key <- orFail (secretKey @a (sigGenSk kase))
+  key <- signingKey @a kase
   signContext <- orFail (context (sigGenContext kase))
   signed <-
     if deterministic
       then pure (Sign.signDeterministic key signContext (sigGenMessage kase))
-      else do
-        rnd <- maybe (assertFailure Errors.hedgedWithoutRandomness) pure (sigGenRnd kase)
-        coins <- orFail (signSeed @a rnd)
-        pure (Sign.signFrom coins key signContext (sigGenMessage kase))
+      else (\coins -> Sign.signFrom coins key signContext (sigGenMessage kase)) <$> signingCoins kase
   signatureBytes signed @?= sigGenSignature kase
 
-prehashSigGenAssert ::
-  forall a. DSA a => Proxy a -> Bool -> PrehashAlgorithm -> SigGenCase -> Assertion
-prehashSigGenAssert _ deterministic algorithm kase = do
-  key <- orFail (secretKey @a (sigGenSk kase))
+prehashSigGenAssert :: forall a. DSA a => Proxy a -> Bool -> SigGenCase -> Assertion
+prehashSigGenAssert _ deterministic kase = do
+  algorithm <- hashAlgorithm (sigGenHashAlg kase)
+  key <- signingKey @a kase
   signContext <- orFail (context (sigGenContext kase))
   let dgst = prehash algorithm (sigGenMessage kase)
   signed <-
     if deterministic
       then pure (Sign.signDigestDeterministic key signContext dgst)
-      else do
-        rnd <- maybe (assertFailure Errors.hedgedWithoutRandomness) pure (sigGenRnd kase)
-        coins <- orFail (signSeed @a rnd)
-        pure (Sign.signDigestFrom coins key signContext dgst)
+      else (\coins -> Sign.signDigestFrom coins key signContext dgst) <$> signingCoins kase
   signatureBytes signed @?= sigGenSignature kase
 
 data SigVerDecode = Strict | Lenient
 
 dsaSigVerTree :: forall a. DSA a => Proxy a -> SigVerDecode -> SigVerGroup -> [TestTree]
 dsaSigVerTree _ _ (UnsupportedSigVerGroup _) = []
+dsaSigVerTree _ _ (InternalSigVerGroup {}) = []
 dsaSigVerTree proxy discipline (SigVerGroup set cases) =
   [ testGroup
       ("sigVer " <> set)
@@ -162,12 +184,12 @@ dsaSigVerTree proxy discipline (SigVerGroup set cases) =
       | kase <- cases
       ]
   ]
-dsaSigVerTree proxy discipline (PrehashSigVerGroup set algorithm cases) =
+dsaSigVerTree proxy discipline (PrehashSigVerGroup set cases) =
   [ testGroup
-      ("sigVer preHash " <> show algorithm <> " " <> set)
+      ("sigVer preHash " <> set)
       [ testCase
-          (Labels.tcId <> show (sigVerId kase))
-          (prehashSigVerAssert proxy discipline algorithm kase)
+          (Labels.tcId <> show (sigVerId kase) <> hashLabel (sigVerHashAlg kase))
+          (prehashSigVerAssert proxy discipline kase)
       | kase <- cases
       ]
   ]
@@ -188,9 +210,9 @@ pureSigVerAssert _ discipline kase = do
       Sign.verify public signContext (sigVerMessage kase) signed
         @?= if sigVerPassed kase then Right () else Left VerifyFailure
 
-prehashSigVerAssert ::
-  forall a. DSA a => Proxy a -> SigVerDecode -> PrehashAlgorithm -> SigVerCase -> Assertion
-prehashSigVerAssert _ discipline algorithm kase = do
+prehashSigVerAssert :: forall a. DSA a => Proxy a -> SigVerDecode -> SigVerCase -> Assertion
+prehashSigVerAssert _ discipline kase = do
+  algorithm <- hashAlgorithm (sigVerHashAlg kase)
   public <- orFail (publicKey @a (sigVerPk kase))
   signContext <- orFail (context (sigVerContext kase))
   let dgst = prehash algorithm (sigVerMessage kase)

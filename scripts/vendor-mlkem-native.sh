@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PIN=0ba906cb14b1c241476134d7403a811b382ca498
+PIN=d1b2fe782888bdb761a50336012923180be7f502
 UPSTREAM=https://github.com/pq-code-package/mlkem-native.git
 
 DESTINATION="$(repo::root)/quantex/cbits/mlkem-native"

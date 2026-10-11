@@ -1,7 +1,11 @@
 module Values (
   encapsulation,
   decapsulation,
+  encapsulationKeyCheck,
+  decapsulationKeyCheck,
+  seedFormat,
   external,
+  internal,
   pureMode,
   prehashMode,
   sha2_224,
@@ -18,10 +22,18 @@ module Values (
   shake_256,
 ) where
 
-encapsulation, decapsulation, external :: String
+encapsulation, decapsulation, encapsulationKeyCheck, decapsulationKeyCheck :: String
 encapsulation = "encapsulation"
 decapsulation = "decapsulation"
+encapsulationKeyCheck = "encapsulationKeyCheck"
+decapsulationKeyCheck = "decapsulationKeyCheck"
+
+seedFormat :: String
+seedFormat = "seed"
+
+external, internal :: String
 external = "external"
+internal = "internal"
 
 pureMode :: String
 pureMode = "pure"
