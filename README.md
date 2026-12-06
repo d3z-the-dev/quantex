@@ -50,7 +50,7 @@ in a pure, phantom-typed API.
 cabal install quantex
 ```
 
-Or add `quantex ^>=0.2` to your package's `build-depends`. The library pulls only
+Or add `quantex ^>=0.3` to your package's `build-depends`. The library pulls only
 `base`, `bytestring`, and `deepseq`, and is tested with GHC 9.10, 9.12, and 9.14.
 
 ### From a GitHub release
@@ -230,7 +230,7 @@ known-answer test vectors are pinned and documented in
 > [!NOTE]
 > Pre-release, API under construction. Serialization is raw `encode`/`decode`
 > with strict length validation in `Quantex.Codec`. DER and OID encodings are
-> out of scope for v0.2.
+> out of scope for v0.3.
 
 ## License
 

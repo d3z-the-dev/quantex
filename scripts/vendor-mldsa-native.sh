@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PIN=834a90d5e846ffa1e1611bd24e160bb2e9b86d35
+PIN=c9999d77599a9f0f0281ad745ad59a83f177b22c
 UPSTREAM=https://github.com/pq-code-package/mldsa-native.git
 
 DESTINATION="$(repo::root)/quantex/cbits/mldsa-native"
@@ -14,7 +14,7 @@ vendor::checkout "$UPSTREAM" "$PIN" CHECKOUT
 rm -rf "$DESTINATION"
 mkdir -p "$DESTINATION"
 cp -L "$CHECKOUT/$EXAMPLE"/mldsa_native_all.{c,h} "$DESTINATION"
-cp -rL "$CHECKOUT/$EXAMPLE/mldsa_native" "$DESTINATION"
+cp -RL "$CHECKOUT/$EXAMPLE/mldsa_native" "$DESTINATION"
 cp "$CHECKOUT/LICENSE" "$DESTINATION"
 
 rm -rf "$DESTINATION"/mldsa_native/src{,/fips202}/native

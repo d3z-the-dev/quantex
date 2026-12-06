@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PIN=174c02e42257f95c210963272877c49dbb50070f
+PIN=4d41884ab277ad7511fdc54123744a565b79b9a1
 UPSTREAM=https://github.com/pq-code-package/slhdsa-c.git
 
 DESTINATION="$(repo::root)/quantex/cbits/slhdsa-c"

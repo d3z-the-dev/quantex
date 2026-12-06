@@ -1,3 +1,6 @@
+/* <string.h> declares memset_s (C11 Annex K) only if this macro is defined first. */
+#define __STDC_WANT_LIB_EXT1__ 1
+
 #include "quantex_memory.h"
 
 #include <string.h>
@@ -35,10 +38,17 @@ void quantex_zeroize(uint8_t *buffer, size_t size) {
   SecureZeroMemory(buffer, size);
 }
 
-#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || \
+#elif defined(__APPLE__)
+
+/* macOS has no explicit_bzero. A compiler must not elide memset_s (C11 K.3.7.4.1). */
+void quantex_zeroize(uint8_t *buffer, size_t size) {
+  (void)memset_s(buffer, size, 0, size);
+}
+
+#elif defined(__FreeBSD__) || defined(__OpenBSD__) || \
     (defined(__GLIBC__) && (__GLIBC__ > 2 || __GLIBC_MINOR__ >= 25))
 
-/* Apple and FreeBSD declare explicit_bzero in <strings.h>. */
+/* FreeBSD declares explicit_bzero in <strings.h>. */
 #include <strings.h>
 
 void quantex_zeroize(uint8_t *buffer, size_t size) {

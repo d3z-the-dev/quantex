@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableSuperClasses #-}
 
@@ -40,6 +41,7 @@ module Quantex.Internal.Sign (
   signMuVia,
   verifyMuVia,
   slhKeypairVia,
+  slhVerifyCore,
   slhSignVia,
   slhSignDeterministicVia,
   slhSignDigestVia,
@@ -91,25 +93,37 @@ import Quantex.Internal.Validation (
 import Quantex.Random (entropySecret)
 import System.IO.Unsafe (unsafePerformIO)
 
+-- The roles are nominal: after 'coerce' to another parameter set, a primitive would
+-- read past the end of the value.
+type role PublicKey nominal
+
 newtype PublicKey (a :: Type) = PublicKey ByteString
   deriving stock (Eq)
   deriving newtype (NFData)
 
 instance Show (PublicKey a) where
-  showsPrec _ (PublicKey bytes) = redacted "PublicKey" bytes
+  showsPrec precedence (PublicKey bytes) = redacted precedence "PublicKey" bytes
+
+type role SecretKey nominal
 
 newtype SecretKey (a :: Type) = SecretKey SecretBytes
   deriving newtype (NFData)
+
+type role Signature nominal
 
 newtype Signature (a :: Type) = Signature ByteString
   deriving stock (Eq)
   deriving newtype (NFData)
 
 instance Show (Signature a) where
-  showsPrec _ (Signature bytes) = redacted "Signature" bytes
+  showsPrec precedence (Signature bytes) = redacted precedence "Signature" bytes
+
+type role Seed nominal
 
 newtype Seed (a :: Type) = Seed SecretBytes
   deriving newtype (NFData)
+
+type role SignSeed nominal
 
 newtype SignSeed (a :: Type) = SignSeed SecretBytes
   deriving newtype (NFData)
@@ -119,16 +133,18 @@ newtype Context = Context ByteString
   deriving newtype (NFData)
 
 instance Show Context where
-  showsPrec _ (Context bytes) = redacted "Context" bytes
+  showsPrec precedence (Context bytes) = redacted precedence "Context" bytes
+
+type role Mu nominal
 
 -- | The FIPS 204 message representative @mu = H(tr || M')@, which the external-mu
 -- interface (section 6.2) signs. It holds no secret material.
-newtype Mu = Mu ByteString
+newtype Mu (a :: Type) = Mu ByteString
   deriving stock (Eq)
   deriving newtype (NFData)
 
-instance Show Mu where
-  showsPrec _ (Mu bytes) = redacted "Mu" bytes
+instance Show (Mu a) where
+  showsPrec precedence (Mu bytes) = redacted precedence "Mu" bytes
 
 class
   ( KnownNat (PublicSize a)
@@ -276,20 +292,20 @@ contextEmpty = Context ByteString.empty
 contextBytes :: Context -> ByteString
 contextBytes (Context bytes) = bytes
 
-mu :: ByteString -> Either QuantexError Mu
+mu :: ByteString -> Either QuantexError (Mu a)
 mu = validated MLDSA.muBytes Mu InvalidMuLength
 
-muBytes :: Mu -> ByteString
+muBytes :: Mu a -> ByteString
 muBytes (Mu bytes) = bytes
 
-muOf :: PublicKey a -> [ByteString] -> Mu
+muOf :: PublicKey a -> [ByteString] -> Mu a
 muOf (PublicKey public) = Mu . MLDSA.mu public
 
-muOfMessage :: PublicKey a -> Context -> ByteString -> Mu
+muOfMessage :: PublicKey a -> Context -> ByteString -> Mu a
 muOfMessage public signContext message =
   muOf public [domainPrefix pureDomain signContext, message]
 
-muOfDigest :: PublicKey a -> Context -> Digest -> Mu
+muOfDigest :: PublicKey a -> Context -> Digest -> Mu a
 muOfDigest public signContext dgst =
   muOf public [domainPrefix prehashDomain signContext, representative dgst]
 
@@ -357,7 +373,7 @@ signDigestVia ::
 signDigestVia raw coins secret signContext dgst =
   signWith raw (formatted prehashDomain signContext (representative dgst)) coins secret
 
-signMuVia :: DSA a => SignInternal -> SignSeed a -> SecretKey a -> Mu -> Signature a
+signMuVia :: DSA a => SignInternal -> SignSeed a -> SecretKey a -> Mu a -> Signature a
 signMuVia raw coins secret (Mu bytes) = signWith raw (Precomputed bytes) coins secret
 
 mldsaSuccess :: CInt
@@ -409,7 +425,7 @@ verifyDigestVia ::
 verifyDigestVia raw public signContext dgst =
   verifyWith raw (formatted prehashDomain signContext (representative dgst)) public
 
-verifyMuVia :: VerifyInternal -> PublicKey a -> Mu -> Signature a -> Either QuantexError ()
+verifyMuVia :: VerifyInternal -> PublicKey a -> Mu a -> Signature a -> Either QuantexError ()
 verifyMuVia raw public (Mu bytes) = verifyWith raw (Precomputed bytes) public
 
 slhKeypairVia :: forall a. DSA a => Ptr SlhParam -> Seed a -> (PublicKey a, SecretKey a)

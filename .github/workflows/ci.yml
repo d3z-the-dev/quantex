@@ -19,25 +19,27 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up GHC & Cabal
         id: setup
         uses: haskell-actions/setup@v2
         with:
-          ghc-version: '9.14.1'
+          ghc-version: '9.14.2'
           cabal-version: latest
 
       - name: Cache cabal store
         uses: actions/cache@v6
         with:
           path: ${{ steps.setup.outputs.cabal-store }}
-          key: ${{ runner.os }}-ghc9.14.1-${{ hashFiles('**/*.cabal', 'cabal.project') }}
-          restore-keys: ${{ runner.os }}-ghc9.14.1-
+          key: ${{ runner.os }}-ghc9.14.2-${{ hashFiles('**/*.cabal', 'cabal.project') }}
+          restore-keys: ${{ runner.os }}-ghc9.14.2-
 
       - name: Format (fourmolu)
         uses: haskell-actions/run-fourmolu@v13
         with:
-          version: '0.21.0.0'
+          version: '0.21.1.0'
           pattern: |
             quantex/src/**/*.hs
             quantex/internal/**/*.hs

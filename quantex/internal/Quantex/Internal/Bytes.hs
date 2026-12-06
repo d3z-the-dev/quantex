@@ -8,6 +8,7 @@ module Quantex.Internal.Bytes (
   reserve,
   withSecret,
   destroy,
+  allocationFailureMessage,
 ) where
 
 import Control.DeepSeq (NFData (rnf), rwhnf)

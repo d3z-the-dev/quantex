@@ -4,7 +4,30 @@ All notable changes to `quantex` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [Haskell PVP](https://pvp.haskell.org).
 
-## 0.2.0.0 - unreleased
+## 0.3.0.0 - unreleased
+
+### Changed
+
+- Breaking: `Mu` takes its parameter set as an argument, `Mu a`. A signature
+  that names `Mu` needs the argument. A representative moves to another
+  parameter set only through `mu . muBytes`.
+- Update mlkem-native and mldsa-native from v2.0.0 to v2.1.0.
+- Update slhdsa-c to commit `4d41884`. That commit zeroizes intermediates,
+  checks the RBG return value, fixes an overlapping `memcpy` in WOTS+ and
+  fixes SHAKE on big-endian hosts.
+- Test with GHC 9.14.2 instead of 9.14.1. The examples accept crypton 2.3.
+
+### Fixed
+
+- `PublicKey`, `SecretKey`, `Signature`, `Seed`, `SignSeed`, `Ciphertext`,
+  `EncapsSeed` and `Mu` have nominal roles. `coerce` no longer moves a value to
+  another parameter set, whose primitives would read past its buffer.
+- `showsPrec` puts a redacted value in parentheses when the value is an
+  argument, as in `Just (PublicKey <800 bytes>)`.
+- On macOS, the wipe calls `memset_s`. Earlier versions called
+  `explicit_bzero`, which macOS does not provide.
+
+## 0.2.0.0 - 2026-10-11
 
 ### Added
 

@@ -22,6 +22,7 @@ import Data.Word (Word8)
 import Foreign.C.Types (CInt (..), CSize (..))
 import Foreign.Ptr (Ptr, castPtr)
 import Quantex.Error (QuantexError (InvalidDigestLength, PrehashShimContractViolation))
+import Quantex.Internal.Validation (redacted)
 import System.IO.Unsafe (unsafePerformIO)
 
 -- | Derived 'Enum' order is the wire contract with C @quantex_prehash@; do not reorder.
@@ -44,12 +45,7 @@ data Digest = Digest PrehashAlgorithm ByteString
 
 instance Show Digest where
   showsPrec precedence (Digest algorithm bytes) =
-    showParen (precedence > 10) $
-      showString "Digest "
-        . showsPrec 11 algorithm
-        . showString " <"
-        . shows (ByteString.length bytes)
-        . showString " bytes>"
+    redacted precedence ("Digest " <> show algorithm) bytes
 
 digestSize :: PrehashAlgorithm -> Int
 digestSize algorithm = case algorithm of

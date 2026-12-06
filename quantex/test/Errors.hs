@@ -8,6 +8,11 @@ module Errors (
   missingPublicKey,
   seedWithoutMaterial,
   prematureRejection,
+  unnoticed,
+  fillFailure,
+  payload,
+  unforced,
+  coerced,
 ) where
 
 hexField :: String
@@ -36,3 +41,18 @@ prematureRejection = "valid signature rejected before verify: "
 
 parse :: FilePath -> String -> String
 parse path err = "cannot parse " <> path <> ": " <> err
+
+unnoticed :: String
+unnoticed = "contract violation went unnoticed"
+
+fillFailure :: String
+fillFailure = "fill failed on purpose"
+
+payload :: String
+payload = "payload forced"
+
+coerced :: String
+coerced = "coerce moved a value to another parameter set"
+
+unforced :: String
+unforced = "rnf left the payload unevaluated"

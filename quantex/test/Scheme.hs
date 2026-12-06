@@ -3,6 +3,7 @@ module Scheme (
 ) where
 
 import Quantex.Scheme (Scheme (MLDSA, MLKEM, SLHDSA, XWing), fromName, name)
+import Quantex.Scheme.XWing qualified as XWing
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
@@ -35,4 +36,6 @@ tests =
         mapM_ (\candidate -> fromName (name candidate) @?= Just candidate) schemes
     , testCase "fromName rejects an unknown name" $
         mapM_ (\candidate -> fromName candidate @?= Nothing) strangers
+    , testCase "the X-Wing name parses on its own" $
+        XWing.fromName XWing.name @?= Just ()
     ]

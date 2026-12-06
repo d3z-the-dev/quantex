@@ -59,25 +59,25 @@ class DSA a => MLDSA a where
 
   -- | Computes @mu@ for a message under a public key and a context. 'sign' derives
   -- the same value and signs it.
-  messageMu :: PublicKey a -> Context -> ByteString -> Mu
+  messageMu :: PublicKey a -> Context -> ByteString -> Mu a
   messageMu = muOfMessage
 
   -- | Computes @mu@ for a prehashed message (HashML-DSA).
-  digestMu :: PublicKey a -> Context -> Digest -> Mu
+  digestMu :: PublicKey a -> Context -> Digest -> Mu a
   digestMu = muOfDigest
 
-signMuFrom :: forall a. MLDSA a => SignSeed a -> SecretKey a -> Mu -> Signature a
+signMuFrom :: forall a. MLDSA a => SignSeed a -> SecretKey a -> Mu a -> Signature a
 signMuFrom = signMuVia (signer (Proxy @a))
 
-signMu :: MLDSA a => SecretKey a -> Mu -> IO (Signature a)
+signMu :: MLDSA a => SecretKey a -> Mu a -> IO (Signature a)
 signMu secret representative = hedged (\coins -> signMuFrom coins secret representative)
 
-signMuDeterministic :: forall a. MLDSA a => SecretKey a -> Mu -> Signature a
+signMuDeterministic :: forall a. MLDSA a => SecretKey a -> Mu a -> Signature a
 signMuDeterministic = signMuFrom zeroSignSeed
 
 -- | Verifies a signature against @mu@. It accepts a signature that 'sign' made over
 -- the message of this @mu@, and 'verify' accepts a signature that 'signMu' made.
-verifyMu :: forall a. MLDSA a => PublicKey a -> Mu -> Signature a -> Either QuantexError ()
+verifyMu :: forall a. MLDSA a => PublicKey a -> Mu a -> Signature a -> Either QuantexError ()
 verifyMu = verifyMuVia (verifier (Proxy @a))
 
 instance DSA MLDSA44 where

@@ -49,6 +49,13 @@ layer moves opaque buffers, and the C shims (`quantex_xwing.c`,
 `quantex_memory.c`) use fixed-size operations. Secret equality goes through
 `quantex_compare`, a branch-free accumulator.
 
+Trail of Bits' `ct-analyzer` (gcc, x86_64, `-O2` and `-O3`) checked every C
+source in the build for variable-latency division. It reports none in
+mlkem-native or mldsa-native. The divisions it reports elsewhere take public
+operands only: parameter-set constants in slhdsa-c (`get_len`), page-size
+rounding in `quantex_alloc`, and Argon2 in Monocypher, which quantex does not
+call.
+
 No claim is made about hardening against speculative execution or against power
 and EM side channels.
 
@@ -56,7 +63,8 @@ and EM side channels.
 
 - Secret keys, seeds, signing randomness, and shared secrets live in
   `SecretBytes`: C-heap buffers whose finalizer zeroizes (`explicit_bzero`,
-  `SecureZeroMemory`, or a volatile `memset`) before freeing.
+  `memset_s` on macOS, `SecureZeroMemory`, or a volatile `memset`) before
+  freeing.
 - Buffers are also zeroized on allocation, before the caller fills them, so a
   partial fill can never surface recycled heap as key material.
 - Zero-on-GC is best-effort. GHC gives no upper bound on when, or whether, a
@@ -71,8 +79,16 @@ and EM side channels.
   guarantee is made that a secret never reaches disk.
 - The X-Wing shim zeroizes every intermediate secret: the expanded seed, the
   ML-KEM and X25519 secrets, both shared halves, and the combiner transcript.
-- Monocypher, mlkem-native, and mldsa-native wipe their own temporaries
-  (`crypto_wipe`, `mlk_zeroize`, `mld_zeroize`). slhdsa-c does not.
+- Trail of Bits' `zeroize-audit` (clang 19, x86_64, `-O0` to `-O2`) checked
+  the compiled C glue. Every wipe in the X-Wing shim keeps its full length, and
+  the compiler elides neither `explicit_bzero` nor the volatile `memset`
+  fallback. The audit did not compile the `SecureZeroMemory` and `memset_s`
+  paths. At `-O0`, the one-byte accumulator of `quantex_compare` stays in a
+  dead stack slot. An optimized build, the Cabal default, keeps it in a
+  register.
+- Each vendored library wipes its own temporaries: Monocypher with
+  `crypto_wipe`, mlkem-native with `mlk_zeroize`, mldsa-native with
+  `mld_zeroize`, and slhdsa-c with `slh_zeroize`.
 
 ## Deliberate boundaries
 

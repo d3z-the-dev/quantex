@@ -5,12 +5,15 @@ import Control.Exception (try)
 import Data.ByteString qualified as ByteString
 import Data.Maybe (fromMaybe)
 import Errors qualified
+import Failures qualified
+import Instances qualified
 import MLDSA qualified
 import MLKEM qualified
 import Prehash qualified
 import Quantex.Error (QuantexError (EntropyRequestInvalid))
 import Quantex.Internal.Bytes (constEq, destroy, reserve, reveal, secret, size)
 import Quantex.Random (entropy, entropySecret)
+import Roles qualified
 import SLHDSA qualified
 import Scheme qualified
 import Sizes qualified
@@ -64,6 +67,9 @@ main = do
         , testGroup "Quantex.Scheme" [Scheme.tests]
         , testGroup "Quantex.KEM & Quantex.Sign" [Smoke.tests]
         , Sizes.tests
+        , Instances.tests
+        , Failures.tests
+        , Roles.tests
         ]
           <> extended
       )

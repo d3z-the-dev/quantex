@@ -15,9 +15,9 @@ import ACVP (
   encapDecapGroups,
   keyGenGroups,
  )
+import Control.Monad (void)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Unsafe qualified as Unsafe
-import Data.Either (isRight)
 import Data.Proxy (Proxy (Proxy))
 import Errors qualified
 import Foreign.Marshal.Utils (copyBytes)
@@ -28,7 +28,7 @@ import Quantex.Internal.Bytes qualified as Bytes
 import Quantex.Internal.KEM (SharedSecret (..))
 import Quantex.Internal.Validation (intVal)
 import Quantex.KEM (
-  KEM (CiphertextSize, EncapsSeedSize, PublicSize, SecretSize, SeedSize, SharedSecretSize),
+  KEM (CiphertextSize, EncapsSeedSize, PublicSize, SecretSize, SeedSize, SharedSecretSize, scheme),
   ciphertext,
   ciphertextBytes,
   decaps,
@@ -136,11 +136,19 @@ decapsAssert _ format kase = do
   sharedSecretBytes (decaps secret encapsulated) @?= decapsK kase
 
 -- Import runs the checks of FIPS 203 section 7.2 (modulus) and section 7.3 (hash).
+-- Every case key has the right length, so a rejected key must fail on its encoding.
 encapsKeyCheckAssert :: forall a. KEM a => Proxy a -> KeyCheckCase -> Assertion
-encapsKeyCheckAssert _ kase = isRight (publicKey @a (keyCheckEk kase)) @?= keyCheckPassed kase
+encapsKeyCheckAssert proxy kase =
+  void (publicKey @a (keyCheckEk kase)) @?= keyCheckVerdict proxy kase
 
 decapsKeyCheckAssert :: forall a. KEM a => Proxy a -> KeyCheckCase -> Assertion
-decapsKeyCheckAssert _ kase = isRight (secretKey @a (keyCheckDk kase)) @?= keyCheckPassed kase
+decapsKeyCheckAssert proxy kase =
+  void (secretKey @a (keyCheckDk kase)) @?= keyCheckVerdict proxy kase
+
+keyCheckVerdict :: KEM a => Proxy a -> KeyCheckCase -> Either QuantexError ()
+keyCheckVerdict proxy kase
+  | keyCheckPassed kase = Right ()
+  | otherwise = Left (InvalidKeyEncoding (scheme proxy))
 
 propertyTests :: TestTree
 propertyTests =

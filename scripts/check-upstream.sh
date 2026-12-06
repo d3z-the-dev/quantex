@@ -23,8 +23,9 @@ tip() {
 release() {
     local url="$1" pattern="${2:-^[0-9]+\.[0-9]+\.[0-9]+$}" refs tag sha
     refs="$(git ls-remote --tags "$url")"
+    # sort -V ranks "~" below the end of a string, so a pre-release sorts before its release.
     tag="$(printf '%s\n' "$refs" | sed -n 's|.*refs/tags/||p' | sed 's|\^{}$||' \
-        | sort -u | grep -E "$pattern" | sort -V | tail -1)"
+        | sort -u | grep -E "$pattern" | sed 's|-|~|' | sort -V | tail -1 | sed 's|~|-|')"
     sha="$(printf '%s\n' "$refs" \
         | awk -v ref="refs/tags/$tag^{}" '$2 == ref { print $1 }')"
     if [ -z "$sha" ]; then
@@ -34,8 +35,9 @@ release() {
     printf '%s\t%s' "$sha" "$tag"
 }
 
+# "-" fills the columns of an upstream that the script cannot list or that has no release.
 row() {
-    local name=$1 pinned=$2 upstream=$3 note=$4
+    local name=$1 pinned=$2 upstream=${3:--} note=${4:--}
     local verdict=ok
     if [ "$pinned" != "$upstream" ]; then
         verdict=DRIFT

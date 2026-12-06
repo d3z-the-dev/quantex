@@ -8,8 +8,8 @@ mlkem-native
 ------------
 
 Upstream: https://github.com/pq-code-package/mlkem-native.git
-Commit: d1b2fe782888bdb761a50336012923180be7f502 (tag v2.0.0)
-Vendored: 2026-10-13
+Commit: 4d69d6b0358e678e3a694ea1bb8404a41770f68e (tag v2.1.0)
+Vendored: 2026-12-09
 
 mlkem-native is triple-licensed (Apache-2.0 OR ISC OR MIT); quantex
 redistributes it under the Apache-2.0 option. Full upstream license text:
@@ -330,8 +330,8 @@ mldsa-native
 ------------
 
 Upstream: https://github.com/pq-code-package/mldsa-native.git
-Commit: 834a90d5e846ffa1e1611bd24e160bb2e9b86d35 (tag v2.0.0)
-Vendored: 2026-10-13
+Commit: c9999d77599a9f0f0281ad745ad59a83f177b22c (tag v2.1.0)
+Vendored: 2026-12-09
 
 mldsa-native is triple-licensed (Apache-2.0 OR ISC OR MIT); quantex
 redistributes it under the Apache-2.0 option. Full upstream license text:
@@ -645,8 +645,8 @@ slhdsa-c
 --------
 
 Upstream: https://github.com/pq-code-package/slhdsa-c.git
-Commit: 174c02e42257f95c210963272877c49dbb50070f
-Vendored: 2026-10-13
+Commit: 4d41884ab277ad7511fdc54123744a565b79b9a1
+Vendored: 2026-12-09
 
 slhdsa-c is triple-licensed (Apache-2.0 OR ISC OR MIT); quantex
 redistributes it under the ISC option. Full upstream license text:

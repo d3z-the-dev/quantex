@@ -37,12 +37,13 @@ validated expected wrap failure bytes
   where
     actual = ByteString.length bytes
 
-redacted :: String -> ByteString -> ShowS
-redacted constructor bytes =
-  showString constructor
-    . showString " <"
-    . shows (ByteString.length bytes)
-    . showString " bytes>"
+redacted :: Int -> String -> ByteString -> ShowS
+redacted precedence constructor bytes =
+  showParen (precedence > 10) $
+    showString constructor
+      . showString " <"
+      . shows (ByteString.length bytes)
+      . showString " bytes>"
 
 primitiveFailureMessage :: String
 primitiveFailureMessage = "quantex: native primitive returned nonzero status"

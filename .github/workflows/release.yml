@@ -14,11 +14,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up GHC & Cabal
         uses: haskell-actions/setup@v2
         with:
-          ghc-version: '9.14.1'
+          ghc-version: '9.14.2'
           cabal-version: latest
 
       - name: Package sanity (cabal check)
@@ -37,4 +39,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "${{ github.ref_name }}" dist-newstyle/sdist/quantex-*.tar.gz --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist-newstyle/sdist/quantex-*.tar.gz --generate-notes

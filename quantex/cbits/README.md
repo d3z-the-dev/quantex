@@ -9,8 +9,8 @@ local patches.
 ## mlkem-native (ML-KEM)
 
 Upstream: https://github.com/pq-code-package/mlkem-native.git
-Commit: `d1b2fe782888bdb761a50336012923180be7f502` (tag v2.0.0)
-Vendored: 2026-10-13 via `scripts/vendor-mlkem-native.sh`
+Commit: `4d69d6b0358e678e3a694ea1bb8404a41770f68e` (tag v2.1.0)
+Vendored: 2026-12-09 via `scripts/vendor-mlkem-native.sh`
 
 ML-KEM (FIPS 203) comes from pq-code-package/mlkem-native, the CBMC-verified
 reference ML-KEM implementation. Vendored from the upstream
@@ -38,8 +38,8 @@ solely under `MLK_CONFIG_USE_NATIVE_BACKEND_*`, never set here) are dropped.
 ## mldsa-native (ML-DSA)
 
 Upstream: https://github.com/pq-code-package/mldsa-native.git
-Commit: `834a90d5e846ffa1e1611bd24e160bb2e9b86d35` (tag v2.0.0)
-Vendored: 2026-10-13 via `scripts/vendor-mldsa-native.sh`
+Commit: `c9999d77599a9f0f0281ad745ad59a83f177b22c` (tag v2.1.0)
+Vendored: 2026-12-09 via `scripts/vendor-mldsa-native.sh`
 
 ML-DSA (FIPS 204) comes from pq-code-package/mldsa-native, the CBMC-verified
 reference ML-DSA implementation. Vendored from the upstream
@@ -71,8 +71,8 @@ arch-specific `src/native/` and `src/fips202/native/` backends are dropped.
 ## slhdsa-c (SLH-DSA)
 
 Upstream: https://github.com/pq-code-package/slhdsa-c.git
-Commit: `174c02e42257f95c210963272877c49dbb50070f`
-Vendored: 2026-10-13 via `scripts/vendor-slhdsa.sh`
+Commit: `4d41884ab277ad7511fdc54123744a565b79b9a1`
+Vendored: 2026-12-09 via `scripts/vendor-slhdsa.sh`
 
 SLH-DSA (FIPS 205) comes from pq-code-package/slhdsa-c, a native FIPS 205
 implementation (contexts, deterministic and hedged signing) with one

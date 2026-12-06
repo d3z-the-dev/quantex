@@ -20,7 +20,6 @@ import ACVP (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Unsafe qualified as Unsafe
-import Data.Either (isLeft)
 import Data.Maybe (fromMaybe)
 import Data.Proxy (Proxy (Proxy))
 import Data.Word (Word8)
@@ -28,7 +27,9 @@ import Errors qualified
 import Foreign.Marshal.Utils (copyBytes)
 import Foreign.Ptr (castPtr)
 import Labels qualified
-import Quantex.Error (QuantexError (ContextTooLong, InvalidKeyEncoding, VerifyFailure))
+import Quantex.Error (
+  QuantexError (ContextTooLong, InvalidKeyEncoding, InvalidMuLength, VerifyFailure),
+ )
 import Quantex.Internal.Sign (muOf)
 import Quantex.Internal.Validation (intVal)
 import Quantex.Scheme.MLDSA qualified as MLDSA
@@ -216,7 +217,10 @@ propertyTests =
         (signatureBytes first /= signatureBytes second) @?= True
     , testProperty "mu length is validated" $
         QuickCheck.forAll (QuickCheck.choose (0, 128)) $ \count ->
-          count /= 64 ==> isLeft (mu (ByteString.replicate count 0))
+          count /= 64 ==> mu @MLDSA65 (ByteString.replicate count 0) === Left (InvalidMuLength 64 count)
+    , testCase "mu shows its length, not its bytes" $ do
+        let (public, _) = keypairFrom (orCrash (seed @MLDSA65 (sampleSeed 0x55)))
+        show (messageMu public contextEmpty ByteString.empty) @?= "Mu <64 bytes>"
     ]
 
 sampleSeed :: Word8 -> ByteString

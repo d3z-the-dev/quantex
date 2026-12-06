@@ -17,36 +17,33 @@ scratch::cleanup() {
     [ "${#SCRATCH[@]}" -eq 0 ] || rm -rf "${SCRATCH[@]}"
 }
 
+# These helpers return through a variable that the caller names. They declare no
+# locals before they write it, because a local of the same name would shadow it.
 scratch::claim() {
-    local dir
-    dir="$(mktemp -d)"
+    printf -v "$1" '%s' "$(mktemp -d)"
+    [ -d "${!1}" ] || die "cannot create a scratch directory"
     if [ "${#SCRATCH[@]}" -eq 0 ]; then
         trap scratch::cleanup EXIT
     fi
-    SCRATCH+=("$dir")
-    printf '%s' "$dir"
+    SCRATCH+=("${!1}")
+}
+
+vendor::pin() {
+    if [ "$(git -C "$1" rev-parse HEAD)" != "$2" ]; then
+        git -C "$1" fetch -q --depth 1 origin "$2"
+        git -C "$1" checkout -q "$2"
+    fi
 }
 
 vendor::checkout() {
-    local url="$1" pin="$2" outvar="$3" dir
-    dir="$(scratch::claim)"
-    git clone -q --depth 1 "$url" "$dir"
-    if [ "$(git -C "$dir" rev-parse HEAD)" != "$pin" ]; then
-        git -C "$dir" fetch -q --depth 1 origin "$pin"
-        git -C "$dir" checkout -q "$pin"
-    fi
-    printf -v "$outvar" '%s' "$dir"
+    scratch::claim "$3"
+    git clone -q --depth 1 "$1" "${!3}"
+    vendor::pin "${!3}" "$2"
 }
 
 vendor::sparse() {
-    local url="$1" pin="$2" outvar="$3" dir
-    shift 3
-    dir="$(scratch::claim)"
-    git clone -q --filter=blob:none --sparse --depth 1 "$url" "$dir"
-    if [ "$(git -C "$dir" rev-parse HEAD)" != "$pin" ]; then
-        git -C "$dir" fetch -q --depth 1 origin "$pin"
-        git -C "$dir" checkout -q "$pin"
-    fi
-    git -C "$dir" sparse-checkout set "$@"
-    printf -v "$outvar" '%s' "$dir"
+    scratch::claim "$3"
+    git clone -q --filter=blob:none --sparse --depth 1 "$1" "${!3}"
+    vendor::pin "${!3}" "$2"
+    git -C "${!3}" sparse-checkout set "${@:4}"
 }

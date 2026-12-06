@@ -1,6 +1,6 @@
 cabal-version:      3.4
 name:               quantex
-version:            0.2.0.0
+version:            0.3.0.0
 synopsis:           NIST post-quantum cryptography: ML-KEM, ML-DSA, SLH-DSA, X-Wing
 description:
   Type-safe bindings to vendored C reference implementations (mlkem-native,
@@ -46,7 +46,7 @@ extra-source-files:
   test/vectors/xwing/*.json
 
 tested-with:
-  GHC ==9.10.3 || ==9.12.4 || ==9.14.1
+  GHC ==9.10.3 || ==9.12.4 || ==9.14.2
 
 source-repository head
   type:     git
@@ -156,12 +156,15 @@ test-suite quantex-test
     ACVP
     Codec
     Errors
+    Failures
     Hex
+    Instances
     Keys
     Labels
     MLDSA
     MLKEM
     Prehash
+    Roles
     SLHDSA
     Scheme
     Sizes
@@ -175,6 +178,7 @@ test-suite quantex-test
     , aeson                    >=2.2
     , base
     , bytestring
+    , deepseq
     , quantex
     , quantex:quantex-internal
     , tasty

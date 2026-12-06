@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableSuperClasses #-}
 
@@ -48,28 +49,40 @@ import Quantex.Internal.Validation (check, intVal, keypairWith, redacted, valida
 import Quantex.Random (entropySecret)
 import System.IO.Unsafe (unsafePerformIO)
 
+-- The roles are nominal: after 'coerce' to another parameter set, a primitive would
+-- read past the end of the value.
+type role PublicKey nominal
+
 newtype PublicKey (a :: Type) = PublicKey ByteString
   deriving stock (Eq)
   deriving newtype (NFData)
 
 instance Show (PublicKey a) where
-  showsPrec _ (PublicKey bytes) = redacted "PublicKey" bytes
+  showsPrec precedence (PublicKey bytes) = redacted precedence "PublicKey" bytes
+
+type role SecretKey nominal
 
 newtype SecretKey (a :: Type) = SecretKey SecretBytes
   deriving newtype (NFData)
+
+type role Ciphertext nominal
 
 newtype Ciphertext (a :: Type) = Ciphertext ByteString
   deriving stock (Eq)
   deriving newtype (NFData)
 
 instance Show (Ciphertext a) where
-  showsPrec _ (Ciphertext bytes) = redacted "Ciphertext" bytes
+  showsPrec precedence (Ciphertext bytes) = redacted precedence "Ciphertext" bytes
 
 newtype SharedSecret = SharedSecret SecretBytes
   deriving newtype (NFData)
 
+type role Seed nominal
+
 newtype Seed (a :: Type) = Seed SecretBytes
   deriving newtype (NFData)
+
+type role EncapsSeed nominal
 
 newtype EncapsSeed (a :: Type) = EncapsSeed SecretBytes
   deriving newtype (NFData)
