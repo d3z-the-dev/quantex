@@ -10,8 +10,7 @@ The ML-KEM (FIPS 203), ML-DSA (FIPS 204), and SLH-DSA (FIPS 205) vectors come
 from the NIST ACVP server project.
 
 - Source: <https://github.com/usnistgov/ACVP-Server>
-- Pin: `975de31eb83d87039ec88934fdc47d8c312b892d`
-  (release v1.1.0.43 with hotfix patches)
+- Pin: `c719d09ba78c58c8a2083f0967c23fafb2e088bc` (release v1.1.0.44)
 - Path in upstream: `gen-val/json-files/<vector>/`
 - Fetched by: `scripts/fetch-kat.sh` (the pin lives there as `PIN=`)
 
@@ -35,14 +34,33 @@ The full suite at the same pin is not committed. `scripts/fetch-kat.sh` pulls it
 on demand into `kat-cache/` outside the source tree, and the extended test run
 consumes `kat-cache/` when present.
 
-The bundled subset is a fixed selection of test groups and cases from
-`internalProjection.json`, identified by `tgId` and `tcId`. A change of pin
-extracts the same selection again.
+The bundled subset is a selection of test groups and cases from
+`internalProjection.json`. Upstream regenerates the cases between releases, so
+a rule defines the selection, and a change of pin applies the rule again:
+
+- The selected groups are fixed. The keyGen sets and the two `*-tr1` sets
+  contribute every group. `ML-KEM-encapDecap-FIPS203` contributes its
+  encapsulation and decapsulation groups. The sigGen and sigVer sets
+  contribute their `external`, `pure` groups; `SLH-DSA-sigGen-FIPS205`
+  contributes them for the `f` parameter sets only.
+- A selected group contributes its first cases in upstream order: four for
+  ML-KEM and ML-DSA, two for SLH-DSA key generation and signing, three for
+  SLH-DSA verification. An ML-DSA sigGen FIPS204-tr1 group contributes two
+  cases when it is external and one case when it is internal.
+- When those cases miss a `testPassed` value, the first case that has it
+  replaces the last of them.
+- An ML-KEM or ML-DSA group also contributes the first case of every `reason`
+  that the cases above do not cover. SLH-DSA groups do not, because one
+  SLH-DSA signature is up to 50 kB.
 
 The `*-tr1` sets (FIPS 203-tr1 and FIPS 204-tr1) add three kinds of cases:
 
 - ML-KEM decapsulation with the key in seed form (`d || z`, imported with
-  `secretKeyFromSeed`) and in expanded form.
+  `secretKeyFromSeed`) and in expanded form. Each case carries a `reason`:
+  `valid decapsulation`, `modified ciphertext` or
+  `decrypt pass decapsulation fail`. The expanded-form groups add
+  `m' mismatch - off by one value in one term`,
+  `m' mismatch - off by one term` and `m' mismatch - off by many terms`.
 - The encapsulation-key and decapsulation-key checks of FIPS 203 section 7.2
   (modulus) and section 7.3 (hash). Import must agree with `testPassed`.
 - ML-DSA signing with the key given as its 32-byte seed.

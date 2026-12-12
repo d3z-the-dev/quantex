@@ -23,7 +23,7 @@ common core
     -Werror=missing-export-lists
 
   build-depends:
-    , base        >=4.20 && <4.23
+    , base        >=4.19 && <4.23
     , bytestring  >=0.12 && <0.13
     , quantex     ^>=0.3
 

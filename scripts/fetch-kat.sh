@@ -3,7 +3,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PIN=975de31eb83d87039ec88934fdc47d8c312b892d
+PIN=c719d09ba78c58c8a2083f0967c23fafb2e088bc
 UPSTREAM=https://github.com/usnistgov/ACVP-Server.git
 
 DESTINATION="${1:-$(repo::root)/../kat-cache}"

@@ -11,7 +11,9 @@ type-safe C bindings to the NIST standards
 <p align="center">
   <a href="https://github.com/d3z-the-dev/quantex/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/d3z-the-dev/quantex/ci.yml?branch=master&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/status-pre--release-orange.svg" alt="Status: pre-release">
-  <img src="https://img.shields.io/badge/GHC-9.10%20%7C%209.12%20%7C%209.14-5e5086.svg?logo=haskell&logoColor=white" alt="GHC 9.10, 9.12, 9.14">
+  <a href="https://hackage.haskell.org/package/quantex"><img src="https://img.shields.io/hackage/v/quantex.svg?logo=haskell&logoColor=white" alt="Hackage version"></a>
+  <a href="https://hackage.haskell.org/package/quantex/docs/Quantex-KEM.html"><img src="https://img.shields.io/badge/docs-Haddock-5e5086.svg" alt="Haddock documentation"></a>
+  <img src="https://img.shields.io/badge/GHC-9.8%20%7C%209.10%20%7C%209.12%20%7C%209.14-5e5086.svg?logo=haskell&logoColor=white" alt="GHC 9.8, 9.10, 9.12, 9.14">
   <img src="https://img.shields.io/badge/FIPS-203%20%7C%20204%20%7C%20205-1f6feb.svg" alt="FIPS 203, 204, 205">
 </p>
 
@@ -51,7 +53,7 @@ cabal install quantex
 ```
 
 Or add `quantex ^>=0.3` to your package's `build-depends`. The library pulls only
-`base`, `bytestring`, and `deepseq`, and is tested with GHC 9.10, 9.12, and 9.14.
+`base`, `bytestring`, and `deepseq`, and is tested with GHC 9.8, 9.10, 9.12, and 9.14.
 
 ### From a GitHub release
 

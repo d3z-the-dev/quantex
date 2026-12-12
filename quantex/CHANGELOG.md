@@ -4,7 +4,21 @@ All notable changes to `quantex` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 [Haskell PVP](https://pvp.haskell.org).
 
-## 0.3.0.0 - unreleased
+## 0.3.0.1 - 2026-12-12
+
+### Changed
+
+- Support GHC 9.8: the lower bound on `base` is 4.19 instead of 4.20, and
+  `tested-with` lists GHC 9.8.4.
+- Test with GHC 9.12.5 instead of 9.12.4.
+- Update the bundled ACVP vectors to ACVP-Server v1.1.0.44. That release
+  regenerates the ten vector sets that quantex uses. It adds decapsulation
+  cases to ML-KEM FIPS 203-tr1 with the reasons
+  `decrypt pass decapsulation fail` and `m' mismatch`. The bundled subset has
+  318 cases instead of 300: it holds one case for every upstream `reason` in
+  the ML-KEM and ML-DSA groups.
+
+## 0.3.0.0 - 2026-12-11
 
 ### Changed
 
